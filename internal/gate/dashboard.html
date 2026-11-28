@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALB + Cognito ヘッダ検証</title>
+<style>
+  :root { --ok:#1a7f37; --ng:#cf222e; --skip:#8c959f; --bg:#f6f8fa; --bd:#d0d7de; }
+  body { font: 14px/1.5 -apple-system, "Hiragino Sans", "Segoe UI", sans-serif; margin: 0; color:#1f2328; }
+  header { padding: 16px 24px; color:#fff; background: {{if .Result.OK}}var(--ok){{else}}var(--ng){{end}}; }
+  header h1 { margin: 0; font-size: 20px; }
+  main { padding: 16px 24px; max-width: 1100px; }
+  section { margin-bottom: 24px; }
+  h2 { font-size: 16px; border-bottom: 1px solid var(--bd); padding-bottom: 4px; }
+  table { border-collapse: collapse; width: 100%; }
+  td, th { border: 1px solid var(--bd); padding: 4px 8px; text-align: left; vertical-align: top; }
+  th { background: var(--bg); }
+  td.code, code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  pre { background: var(--bg); padding: 12px; overflow: auto; border: 1px solid var(--bd); }
+  .pass { color: var(--ok); font-weight: bold; } .fail { color: var(--ng); font-weight: bold; } .skip { color: var(--skip); }
+  .expected { background: #fff8c5; }
+  td.id { white-space: nowrap; word-break: normal; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  a.btn { display:inline-block; padding:4px 10px; border:1px solid var(--bd); border-radius:6px; text-decoration:none; color:#1f2328; background:var(--bg); }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{if .Result.OK}}✅ 検証成功{{else}}❌ 検証失敗{{end}}</h1>
+  <div>{{if .Result.Identity}}{{.Result.Identity.Username}} &lt;{{.Result.Identity.Email}}&gt; / sub={{.Result.Identity.Sub}}{{else}}信頼できる ID はありません{{end}}</div>
+</header>
+<main>
+  <section>
+    <a class="btn" href="{{"/_auth/whoami"}}">JSON</a>
+    <a class="btn" href="{{"/_auth/logout"}}">ログアウト</a>
+  </section>
+
+  <section>
+    <h2>チェック結果</h2>
+    <table>
+      <tr><th>結果</th><th>ID</th><th>内容</th><th>詳細</th></tr>
+      {{range .Result.Checks}}
+      <tr>
+        <td class="{{.Status}}">{{if eq .Status "pass"}}PASS{{else if eq .Status "fail"}}FAIL{{else}}SKIP{{end}}</td>
+        <td class="code id">{{.ID}}</td><td>{{.Name}}</td><td class="code">{{.Detail}}</td>
+      </tr>
+      {{end}}
+    </table>
+  </section>
+
+  <section>
+    <h2>設定</h2>
+    <table>
+      <tr><th>モード</th><td class="code">{{.Mode}}</td></tr>
+      <tr><th>upstream</th><td class="code">{{.Upstream}}</td></tr>
+      <tr><th>許可 ALB ARN</th><td class="code">{{range .Config.ALBArns}}{{.}}<br>{{end}}</td></tr>
+      <tr><th>Issuer</th><td class="code">{{.Config.Issuer}}</td></tr>
+      <tr><th>Client ID</th><td class="code">{{.Config.ClientID}}</td></tr>
+      <tr><th>ALB 公開鍵 URL</th><td class="code">{{.Config.ALBKeyURL}}</td></tr>
+      <tr><th>Cognito JWKS</th><td class="code">{{.Config.CognitoJWKSURL}}</td></tr>
+      <tr><th>許可グループ</th><td class="code">{{range .Config.AllowedGroups}}{{.}} {{else}}(制限なし){{end}}</td></tr>
+      <tr><th>時計の許容誤差</th><td class="code">{{.Config.Leeway}}</td></tr>
+    </table>
+  </section>
+
+  <section class="grid">
+    <div>
+      <h2>x-amzn-oidc-data {{if .Result.Data.Verified}}<span class="pass">(署名検証済)</span>{{else}}<span class="fail">(未検証)</span>{{end}}</h2>
+      <pre>{{.DataJSON}}</pre>
+    </div>
+    <div>
+      <h2>x-amzn-oidc-accesstoken {{if .Result.Access.Verified}}<span class="pass">(署名検証済)</span>{{else}}<span class="fail">(未検証)</span>{{end}}</h2>
+      <pre>{{.AccessJSON}}</pre>
+    </div>
+  </section>
+
+  <section>
+    <h2>受信したリクエストヘッダ</h2>
+    <table>
+      {{range .ReqHeaders}}<tr><th class="code">{{index . 0}}</th><td class="code">{{index . 1}}</td></tr>{{end}}
+    </table>
+  </section>
+</main>
+</body>
+</html>
